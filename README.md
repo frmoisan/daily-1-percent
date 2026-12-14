@@ -7,6 +7,8 @@ One short brief every morning at 5 AM: one English word, one French word, and on
 - `posts/YYYY/MM/YYYY-MM-DD.md`: one file per day, the full brief.
 - `words.md`: running index of every word and micro-habit already used, newest at the bottom. The daily run reads it first so nothing repeats, and uses it to build the review questions.
 
+- `index.html`: the landing page. It shows the latest brief and an archive pane of previous ones. It has no build step: it reads `words.md` for the list of days and fetches each post's Markdown, so a new day appears as soon as its post and index row are committed. It must be served over HTTP (GitHub Pages, or `python3 -m http.server` locally), not opened as a file. `.nojekyll` keeps GitHub Pages serving the raw Markdown.
+
 ## Brief format
 
 1. **Review**: two recall questions on words from 1, 3 and 7 days ago (answers at the bottom).
