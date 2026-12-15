@@ -68,6 +68,28 @@
     text-transform: uppercase;
   }
 
+  /* Tabs */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .tabs a {
+    padding: 14px 4px 11px;
+    text-decoration: none;
+    color: var(--muted);
+    border-bottom: 3px solid transparent;
+    margin-bottom: -1px;
+  }
+  .tabs a:hover { color: var(--ink); }
+  .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+
   /* Layout */
   .layout {
     display: grid;
@@ -165,6 +187,32 @@
   }
   section.box h2 { color: var(--ink); }
   section.rule-top { border-top: 1px solid var(--rule); padding-top: 20px; }
+
+  /* Lighting signals */
+  .sections { overflow-wrap: anywhere; }
+  .sections > section.signal { border-top: 1px solid var(--rule); padding-top: 20px; }
+  .sections > section.signal:first-child { border-top: 0; padding-top: 4px; }
+  .sections > section.signal h2 {
+    font-family: var(--serif);
+    font-size: 1.4rem;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    color: var(--ink);
+  }
+  .sections > section.signal li { margin-bottom: 4px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; font-family: var(--sans); }
+  .tags span {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    color: var(--muted);
+  }
+  .tags span.take { color: var(--accent); border-color: var(--accent); }
   details.answers { grid-column: 1 / -1; border-top: 1px solid var(--rule); padding: 16px 0; }
   details.answers summary {
     cursor: pointer;
@@ -260,6 +308,10 @@
       <span id="strip-date">&nbsp;</span>
       <span id="strip-count">&nbsp;</span>
     </div>
+    <nav class="tabs" aria-label="Sections">
+      <a id="tab-daily" href="#">Daily 1%</a>
+      <a id="tab-lighting" href="#lighting">Lighting</a>
+    </nav>
   </header>
 
   <div class="layout">
@@ -269,7 +321,7 @@
 
     <nav class="archive" aria-label="Previous briefs">
       <div class="archive-inner">
-        <h2>Previous briefs</h2>
+        <h2 id="archive-title">Previous briefs</h2>
         <input id="filter" type="search" placeholder="Search words and habits" aria-label="Search previous briefs">
         <div id="archive-list"></div>
       </div>
@@ -286,10 +338,23 @@
   var INDEX_URL = 'words.md';
   var entries = [];          // newest first: {date, en, fr, habit}
   var postCache = {};
+  var indexFailed = false;
+
+  var LIGHT_URL = 'lighting/log.md';
+  var signals = null;        // newest first: {date, item, source, link, layer, maturity, horizon, take, signal}
+  var lightDays = [];        // unique dates, newest first
+  var lightFailed = false;
+  var lightCache = {};
+  var lastMode = '';
 
   var $article = document.getElementById('article');
   var $list = document.getElementById('archive-list');
   var $filter = document.getElementById('filter');
+  var $archiveTitle = document.getElementById('archive-title');
+  var $stripDate = document.getElementById('strip-date');
+  var $stripCount = document.getElementById('strip-count');
+  var $tabDaily = document.getElementById('tab-daily');
+  var $tabLighting = document.getElementById('tab-lighting');
 
   // ---------- helpers ----------
   function esc(s) {
@@ -305,6 +370,36 @@
   }
   function postUrl(iso) {
     return 'posts/' + iso.slice(0, 4) + '/' + iso.slice(5, 7) + '/' + iso + '.md';
+  }
+
+  function briefUrl(iso) {
+    return 'lighting/briefs/' + iso.slice(0, 4) + '/' + iso.slice(5, 7) + '/' + iso + '.md';
+  }
+  function route() {
+    var h = decodeURIComponent(location.hash.replace(/^#/, ''));
+    var m = h.match(/^lighting(?:\/(\d{4}-\d{2}-\d{2}))?$/);
+    if (m) return { mode: 'lighting', date: m[1] || null };
+    return { mode: 'daily', date: null };
+  }
+  function safeUrl(cell) {
+    var m = (cell || '').match(/https?:\/\/[^\s)|<>"]+/);
+    return m ? m[0] : '';
+  }
+
+  // ---------- lighting log (lighting/log.md table) ----------
+  function parseLog(md) {
+    var out = [];
+    md.split(/\r?\n/).forEach(function (line, n) {
+      var m = line.match(/^\|\s*(\d{4}-\d{2}-\d{2})\s*\|(.*)\|\s*$/);
+      if (!m) return;
+      var c = m[2].split('|').map(function (x) { return x.trim(); });
+      out.push({
+        n: n, date: m[1], item: c[0] || '', source: c[1] || '', link: safeUrl(c[2]),
+        layer: c[3] || '', maturity: c[4] || '', horizon: c[5] || '', take: c[6] || '', signal: c[7] || ''
+      });
+    });
+    out.sort(function (a, b) { return a.date === b.date ? a.n - b.n : (a.date < b.date ? 1 : -1); });
+    return out;
   }
 
   // ---------- index (words.md table) ----------
@@ -325,6 +420,7 @@
     s = esc(s);
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:])/g, '$1<a href="$2" rel="noopener">$2</a>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
     s = s.replace(/(^|[^\w])_([^_\s][^_]*)_(?!\w)/g, '$1<em>$2</em>');
@@ -429,6 +525,10 @@
   function renderArticle() {
     var iso = currentDate();
     renderArchive();
+    if (indexFailed) {
+      $article.innerHTML = '<p class="notice">Could not load the index. This page reads <code>words.md</code> and the files in <code>posts/</code>, so it must be served over HTTP (GitHub Pages or a local web server), not opened as a file.</p>';
+      return;
+    }
     if (!iso) { $article.innerHTML = '<p class="notice">No briefs have been published yet.</p>'; return; }
     var idx = -1;
     entries.forEach(function (e, i) { if (e.date === iso) idx = i; });
@@ -436,7 +536,7 @@
     var isLatest = idx === 0;
 
     loadPost(iso).then(function (md) {
-      if (currentDate() !== iso) return;
+      if (route().mode !== 'daily' || currentDate() !== iso) return;
       var post = parsePost(md);
       var longDate = fmt(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
       var head = entry && entry.en && entry.fr
@@ -458,30 +558,177 @@
       document.title = (entry ? entry.en + ' & ' + entry.fr + ' | ' : '') + 'The Daily 1%';
       window.scrollTo(0, 0);
     }).catch(function () {
-      if (currentDate() !== iso) return;
+      if (route().mode !== 'daily' || currentDate() !== iso) return;
       $article.innerHTML = '<p class="notice">No brief found for ' + esc(iso) + '. <a href="#">Read the latest one.</a></p>';
     });
   }
 
+  // ---------- lighting tab ----------
+  function lightDate() {
+    var r = route();
+    if (r.date) return r.date;
+    return lightDays.length ? lightDays[0] : null;
+  }
+  function tagsHtml(e) {
+    var t = '';
+    if (e.take) t += '<span class="take">' + esc(e.take) + '</span>';
+    [e.layer, e.maturity, e.horizon].forEach(function (x) { if (x) t += '<span>' + esc(x) + '</span>'; });
+    return t ? '<div class="tags">' + t + '</div>' : '';
+  }
+  function renderLightArchive() {
+    var q = $filter.value.trim().toLowerCase(), active = lightDate();
+    var all = signals || [];
+    var shown = all.filter(function (e) {
+      return !q || [e.date, e.item, e.source, e.layer, e.maturity, e.horizon, e.take, e.signal]
+        .join(' ').toLowerCase().indexOf(q) !== -1;
+    });
+    if (!shown.length) {
+      $list.innerHTML = '<p class="empty">' + (all.length ? 'No signal matches that search.' : 'Nothing logged yet.') + '</p>';
+      return;
+    }
+    var html = '', day = '';
+    shown.forEach(function (e) {
+      if (e.date !== day) {
+        html += (day ? '</ul>' : '') + '<h3>' + esc(fmt(e.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) + '</h3><ul>';
+        day = e.date;
+      }
+      var meta = [e.source, e.layer, e.horizon].filter(Boolean).join(' · ');
+      var note = [e.take, e.signal].filter(Boolean).join(': ');
+      html += '<li><a href="#lighting/' + e.date + '"' + (e.date === active ? ' aria-current="page"' : '') + '>' +
+        (meta ? '<span class="when">' + esc(meta) + '</span>' : '') +
+        '<span class="words">' + esc(e.item) + '</span>' +
+        (note ? '<span class="habit">' + esc(note) + '</span>' : '') +
+        '</a></li>';
+    });
+    $list.innerHTML = html + '</ul>';
+  }
+  function lightSectionHtml(sec) {
+    var h = sec.heading, body = blocks(sec.lines);
+    var cls = /^week/i.test(h) ? 'box' : 'signal';
+    return '<section class="' + cls + '">' + (h ? '<h2>' + inline(h) + '</h2>' : '') + body + '</section>';
+  }
+  function logRowsHtml(rows) {
+    return rows.map(function (e) {
+      return '<section class="signal"><h2>' + esc(e.item) + '</h2>' + tagsHtml(e) +
+        (e.signal ? '<p><strong>Signal:</strong> ' + esc(e.signal) + '</p>' : '') +
+        '<p>' + esc(e.source) + (e.link ? ' · <a href="' + esc(e.link) + '" rel="noopener">Open source</a>' : '') + '</p>' +
+        '</section>';
+    }).join('');
+  }
+  function loadBrief(iso) {
+    if (lightCache[iso]) return Promise.resolve(lightCache[iso]);
+    return fetch(briefUrl(iso), { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(function (t) { lightCache[iso] = t; return t; });
+  }
+  function renderLighting() {
+    renderLightArchive();
+    document.title = 'Lighting foresight | The Daily 1%';
+    if (lightFailed) {
+      $article.innerHTML = '<p class="notice">Could not load the lighting log (<code>lighting/log.md</code>).</p>';
+      return;
+    }
+    var iso = lightDate();
+    if (!iso) {
+      $article.innerHTML = '<article><p class="kicker">Lighting foresight</p>' +
+        '<h1 class="headline">No signals logged yet</h1>' +
+        '<p class="dateline">Each morning’s lighting brief adds its items to this log.</p></article>';
+      return;
+    }
+    var idx = lightDays.indexOf(iso);
+    var rows = signals.filter(function (e) { return e.date === iso; });
+    var longDate = fmt(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    function paint(sectionsHtml) {
+      if (route().mode !== 'lighting' || lightDate() !== iso) return;
+      var html = '<article>' +
+        '<p class="kicker">' + (idx === 0 ? 'Today’s signals' : 'From the log') + '</p>' +
+        '<h1 class="headline">Lighting foresight</h1>' +
+        '<p class="dateline">' + esc(longDate) +
+        (rows.length ? ' · ' + rows.length + (rows.length === 1 ? ' signal' : ' signals') + ' logged' : '') + '</p>' +
+        '<div class="sections">' + sectionsHtml + '</div>';
+      var older = idx >= 0 ? lightDays[idx + 1] : null, newer = idx > 0 ? lightDays[idx - 1] : null;
+      if (older || newer) {
+        html += '<div class="pager">' +
+          (older ? '<a class="prev" href="#lighting/' + older + '">← ' + esc(fmt(older, { weekday: 'short', day: 'numeric', month: 'short' })) + '</a>' : '') +
+          (newer ? '<a class="next" href="#lighting/' + newer + '">' + esc(fmt(newer, { weekday: 'short', day: 'numeric', month: 'short' })) + ' →</a>' : '') +
+          '</div>';
+      }
+      $article.innerHTML = html + '</article>';
+      window.scrollTo(0, 0);
+    }
+    loadBrief(iso).then(function (md) {
+      var post = parsePost(md);
+      paint(post.sections.length ? post.sections.map(lightSectionHtml).join('') : logRowsHtml(rows));
+    }).catch(function () {
+      if (rows.length) paint(logRowsHtml(rows));
+      else if (route().mode === 'lighting' && lightDate() === iso) {
+        $article.innerHTML = '<p class="notice">No lighting brief found for ' + esc(iso) + '. <a href="#lighting">See the latest one.</a></p>';
+      }
+    });
+  }
+  function loadLight() {
+    if (signals || lightFailed) return Promise.resolve();
+    return fetch(LIGHT_URL, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(function (md) {
+      signals = parseLog(md);
+      lightDays = [];
+      signals.forEach(function (e) { if (lightDays.indexOf(e.date) === -1) lightDays.push(e.date); });
+    }).catch(function () { signals = []; lightFailed = true; });
+  }
+
+  // ---------- mode switch ----------
+  function setStrip(left, right) {
+    $stripDate.textContent = left || ' ';
+    $stripCount.textContent = right || ' ';
+  }
+  function render() {
+    var mode = route().mode;
+    if (mode !== lastMode) { $filter.value = ''; lastMode = mode; }
+    if (mode === 'lighting') { $tabLighting.setAttribute('aria-current', 'page'); $tabDaily.removeAttribute('aria-current'); }
+    else { $tabDaily.setAttribute('aria-current', 'page'); $tabLighting.removeAttribute('aria-current'); }
+
+    if (mode === 'lighting') {
+      $archiveTitle.textContent = 'Signal log';
+      $filter.placeholder = 'Search signals, sources, takes';
+      $filter.setAttribute('aria-label', 'Search the lighting signal log');
+      if (!signals) $article.innerHTML = '<p class="notice">Loading the lighting log…</p>';
+      loadLight().then(function () {
+        if (route().mode !== 'lighting') return;
+        setStrip(
+          lightDays.length ? 'Latest: ' + fmt(lightDays[0], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Lighting foresight',
+          signals.length + (signals.length === 1 ? ' signal' : ' signals') + ' logged'
+        );
+        renderLighting();
+      });
+      return;
+    }
+    $archiveTitle.textContent = 'Previous briefs';
+    $filter.placeholder = 'Search words and habits';
+    $filter.setAttribute('aria-label', 'Search previous briefs');
+    setStrip(
+      entries.length ? 'Latest: ' + fmt(entries[0].date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '',
+      entries.length ? entries.length + (entries.length === 1 ? ' brief' : ' briefs') + ' published' : ''
+    );
+    renderArticle();
+  }
+
   // ---------- boot ----------
-  $filter.addEventListener('input', renderArchive);
-  window.addEventListener('hashchange', renderArticle);
+  $filter.addEventListener('input', function () {
+    if (route().mode === 'lighting') renderLightArchive(); else renderArchive();
+  });
+  window.addEventListener('hashchange', render);
 
   fetch(INDEX_URL, { cache: 'no-cache' }).then(function (r) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.text();
   }).then(function (md) {
     entries = parseIndex(md);
-    if (entries.length) {
-      document.getElementById('strip-date').textContent =
-        'Latest: ' + fmt(entries[0].date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      document.getElementById('strip-count').textContent =
-        entries.length + (entries.length === 1 ? ' brief' : ' briefs') + ' published';
-    }
-    renderArticle();
   }).catch(function () {
-    $article.innerHTML = '<p class="notice">Could not load the index. This page reads <code>words.md</code> and the files in <code>posts/</code>, so it must be served over HTTP (GitHub Pages or a local web server), not opened as a file.</p>';
-  });
+    indexFailed = true;
+  }).then(render);
 })();
 </script>
 </body>
