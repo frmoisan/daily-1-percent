@@ -11,3 +11,4 @@ One row per day, newest at the bottom. Do not reorder.
 | 2026-12-18 | crepuscular | à brûle-pourpoint | Learning: after reading, close the text and write what you remember for two minutes |
 | 2026-12-19 | jury-rig | rasséréner | Home: clear one flat surface completely with a five-minute timer |
 | 2026-12-20 | sardonic | décanter | Reflection: write the week's three key outcomes and block time for the first |
+| 2026-12-21 | lodestar | à bon escient | Body: five-minute walk right after lunch |
