@@ -14,3 +14,4 @@ One row per day, newest at the bottom. Do not reorder.
 | 2026-12-21 | lodestar | à bon escient | Body: five-minute walk right after lunch |
 | 2026-12-22 | lapidary | galvauder | Craft: before stopping work, write the next physical action for your unfinished task |
 | 2026-12-23 | sinecure | s'étioler | Money: raise your automatic savings transfer by 1% of pay |
+| 2026-12-24 | propitiate | entregent | Relationships: text a drifted-away contact one specific shared memory, no request attached |
