@@ -17,3 +17,4 @@ One row per day, newest at the bottom. Do not reorder.
 | 2026-12-24 | propitiate | entregent | Relationships: text a drifted-away contact one specific shared memory, no request attached |
 | 2026-12-25 | winnow | faire florès | Learning: explain one idea from the week aloud in plain words for two minutes and note where you stumble |
 | 2026-12-26 | patina | sibyllin | Home: put a donation bag by the door and drop in five unused things |
+| 2026-12-27 | tendentious | pince-sans-rire | Reflection: find last week's worst-return commitment and cancel, shorten or delegate its next occurrence |
