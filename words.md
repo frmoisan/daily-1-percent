@@ -19,3 +19,4 @@ One row per day, newest at the bottom. Do not reorder.
 | 2026-12-26 | patina | sibyllin | Home: put a donation bag by the door and drop in five unused things |
 | 2026-12-27 | tendentious | pince-sans-rire | Reflection: find last week's worst-return commitment and cancel, shorten or delegate its next occurrence |
 | 2026-12-28 | halcyon | battre en brèche | Body: five minutes of outdoor daylight before noon |
+| 2026-12-29 | bellwether | dithyrambique | Craft: two-minute pre-mortem on the main task, then fix the likeliest failure |
