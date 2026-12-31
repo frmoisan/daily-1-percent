@@ -21,3 +21,4 @@ One row per day, newest at the bottom. Do not reorder.
 | 2026-12-28 | halcyon | battre en brèche | Body: five minutes of outdoor daylight before noon |
 | 2026-12-29 | bellwether | dithyrambique | Craft: two-minute pre-mortem on the main task, then fix the likeliest failure |
 | 2026-12-30 | chagrin | frimas | Money: note a wanted non-essential purchase on a "Wait 24 h" list and buy only if still wanted tomorrow |
+| 2026-12-31 | specious | ourdir | Relationships: ask someone the best moment of their year and listen two minutes without interrupting |
